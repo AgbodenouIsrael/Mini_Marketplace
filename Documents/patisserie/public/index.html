@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Pâtisserie — Accueil</title>
+    <link rel="stylesheet" href="styles.css">
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        /* Hero collage style inspired by the Pinterest reference */
+        .hero {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            padding: 80px 0;
+            align-items: center;
+            background: linear-gradient(180deg, #fff8f5 0%, #fff 100%);
+        }
+
+        .hero-left {
+            padding: 20px 40px;
+        }
+
+        .hero-left h1 {
+            font-family: 'Playfair Display', serif;
+            font-size: 48px;
+            line-height: 1.05;
+            color: var(--dark);
+            margin-bottom: 18px;
+        }
+
+        .hero-left p {
+            font-family: 'Montserrat', sans-serif;
+            font-size: 18px;
+            color: #6b4b3b;
+            margin-bottom: 24px;
+        }
+
+        .hero-cta {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+
+        .hero-right {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            padding-right: 40px;
+        }
+
+        .hero-tile {
+            height: 200px;
+            border-radius: 14px;
+            overflow: hidden;
+            position: relative;
+            background: #f6f0ec;
+        }
+
+        .hero-tile img { width: 100%; height: 100%; object-fit: cover; }
+
+        .hero-tiles-large { grid-column: 1 / span 2; height: 420px; }
+
+        @media (max-width: 900px) {
+            .hero { grid-template-columns: 1fr; padding: 40px 0; }
+            .hero-right { grid-template-columns: repeat(3, 1fr); }
+            .hero-tiles-large { grid-column: auto; height: 250px; }
+            .hero-left h1 { font-size: 32px; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <nav class="navbar">
+            <div class="container flex-between">
+                <a href="index.html" class="logo">La Pâtisserie</a>
+                <div class="nav-center">
+                    <input type="text" v-model="searchQuery" @input="filterProducts" placeholder="Rechercher..." class="search-input">
+                </div>
+                <div class="nav-right">
+                    <select v-model="selectedCategory" @change="filterProducts" class="category-select">
+                        <option value="">Toutes catégories</option>
+                        <option v-for="cat in categories" :key="cat.id" :value="cat.id">{{ cat.nom }}</option>
+                    </select>
+                    <a href="#panier" class="cart-link">Panier ({{ cartCount }})</a>
+                    <button v-if="currentUser" @click="logout" class="btn-secondary">Déconnexion</button>
+                    <button v-else @click="showAuthModal = true" class="btn-primary">Connexion</button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Hero / Collage -->
+        <section class="hero">
+            <div class="hero-left">
+                <h1>Des pâtisseries artisanales
+                    <br>
+                    pour chaque moment</h1>
+                <p>Nos créations sont confectionnées chaque jour avec des ingrédients locaux et beaucoup d'amour.</p>
+                <div class="hero-cta">
+                    <button class="btn-primary" @click="scrollToSection('catalogue')">Découvrir</button>
+                    <a href="#promos" class="btn-secondary">Offres du jour</a>
+                </div>
+            </div>
+
+            <div class="hero-right">
+                <div class="hero-tile hero-tiles-large">
+                    <img src="uploads/hero-large.svg" alt="Pâtisserie grande image">
+                </div>
+                <div class="hero-tile"><img src="uploads/hero-1.svg" alt="Pâtisserie"></div>
+                <div class="hero-tile"><img src="uploads/hero-2.svg" alt="Pâtisserie"></div>
+                <div class="hero-tile"><img src="uploads/hero-3.svg" alt="Pâtisserie"></div>
+            </div>
+        </section>
+
+        <!-- Featured Categories -->
+        <section class="section">
+            <div class="container">
+                <h2>Nos catégories</h2>
+                <div style="display:flex; gap:12px; overflow:auto; padding:10px 0;">
+                    <div v-for="cat in categories" :key="cat.id" class="category-pill" @click="selectedCategory = cat.id; filterProducts()" style="min-width:140px;">
+                        <div style="padding:12px; background:white; border-radius:12px; box-shadow:var(--shadow); text-align:center;">
+                            <strong>{{ cat.nom }}</strong>
+                            <p class="text-muted" style="font-size:13px;">Voir les créations</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Catalogue (grande mise en page) -->
+        <section id="catalogue" class="section">
+            <div class="container">
+                <h2>Nos créations</h2>
+                <p class="section-subtitle">Sélectionnez et commandez en quelques clics</p>
+
+                <div v-if="filteredProducts.length === 0" class="empty-state"><p>Aucun produit trouvé</p></div>
+
+                <div class="products-grid" style="grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap:24px;">
+                    <div v-for="product in filteredProducts" :key="product.id" class="product-card">
+                        <div class="product-image" style="height:260px;">
+                            <img v-if="product.images && product.images.length" :src="getImageUrl(product.images[0].chemin_image)" :alt="product.nom">
+                            <img v-else src="placeholder.png" alt="Image non disponible">
+                            <div v-if="product.prix_promo" class="product-badge">-{{ getReduction(product) }}%</div>
+                        </div>
+                        <div class="product-info">
+                            <h3 class="product-name">{{ product.nom }}</h3>
+                            <p class="product-category">{{ getCategoryName(product.categorie_id) }}</p>
+                            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+                                <div>
+                                    <div class="price-current">{{ (product.prix_promo || product.prix).toFixed(2) }}€</div>
+                                    <div v-if="product.prix_promo" class="price-old">{{ product.prix.toFixed(2) }}€</div>
+                                </div>
+                                <button @click.stop="addToCart(product)" class="btn-primary">Ajouter</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Promotions (anchor) -->
+        <section id="promos" class="section section-light">
+            <div class="container">
+                <h2>Promotions du moment</h2>
+                <div v-if="promotions.length" class="promotions-grid">
+                    <div v-for="promo in promotions" :key="promo.id" class="promo-card">
+                        <h3>{{ promo.titre }}</h3>
+                        <p>{{ promo.description }}</p>
+                        <div class="promo-value">-{{ promo.reduction }}{{ promo.reduction_type === 'pourcentage' ? '%' : '€' }}</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <div class="footer-content">
+                    <div class="footer-section"><h4>La Pâtisserie</h4><p>Créations artisanales</p></div>
+                    <div class="footer-section"><h4>Contact</h4><p>contact@lapatisserie.fr</p></div>
+                    <div class="footer-section"><h4>Horaires</h4><p>Lun-Sam: 9h-19h</p></div>
+                </div>
+                <div class="footer-bottom"><p>&copy; 2026 La Pâtisserie</p></div>
+            </div>
+        </footer>
+
+        <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+        <script src="app.js"></script>
+    </div>
+</body>
+</html>
+            </div>
+        </section>
+
+        <!-- Checkout -->
+        <div v-if="showCheckout" class="modal-overlay" @click="showCheckout = false">
+            <div class="modal modal-large" @click.stop>
+                <button class="close-btn" @click="showCheckout = false">✕</button>
+                <h2>Finaliser votre commande</h2>
+                
+                <form @submit.prevent="createOrder" class="checkout-form">
+                    <div class="form-section">
+                        <h3>Adresse de livraison</h3>
+                        <div class="form-group">
+                            <label>Adresse</label>
+                            <input v-model="checkout.adresse" type="text" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Type de livraison</label>
+                                <select v-model="checkout.type_livraison" required>
+                                    <option value="livraison">Livraison à domicile</option>
+                                    <option value="retrait">Retrait en magasin</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <h3>Date et heure</h3>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label>Date de livraison</label>
+                                <input v-model="checkout.date_livraison" type="date" required>
+                            </div>
+                            <div class="form-group">
+                                <label>Heure</label>
+                                <input v-model="checkout.heure_livraison" type="time">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-section">
+                        <h3>Notes</h3>
+                        <textarea v-model="checkout.notes" placeholder="Remarques spéciales pour votre commande..."></textarea>
+                    </div>
+
+                    <div class="checkout-summary">
+                        <div class="summary-row">
+                            <span>Total:</span>
+                            <span>{{ cartFinalTotal.toFixed(2) }}€</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-primary btn-block" :disabled="checkout.loading">
+                        {{ checkout.loading ? 'Traitement...' : 'Valider la commande' }}
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Confirmation Commande -->
+        <div v-if="showOrderConfirm" class="modal-overlay">
+            <div class="modal modal-confirm">
+                <div class="confirm-icon">✅</div>
+                <h2>Commande confirmée!</h2>
+                <p>Numéro de commande: <strong>#{{ lastOrderId }}</strong></p>
+                <p>Vous recevrez un email de confirmation sous peu.</p>
+                <button @click="confirmOrderDone" class="btn-primary">Retour à l'accueil</button>
+            </div>
+        </div>
+
+        <!-- Mes Commandes -->
+        <section v-if="currentUser" class="section section-light">
+            <div class="container">
+                <h2> Mes Commandes</h2>
+                
+                <div v-if="myOrders.length === 0" class="empty-state">
+                    <p>Vous n'avez pas encore de commandes</p>
+                </div>
+
+                <div v-else class="orders-list">
+                    <div v-for="order in myOrders" :key="order.id" class="order-card">
+                        <div class="order-header">
+                            <h4>Commande #{{ order.id }}</h4>
+                            <span :class="['order-status', 'status-' + order.statut]">{{ getStatusLabel(order.statut) }}</span>
+                        </div>
+                        <div class="order-details">
+                            <p><strong>Date:</strong> {{ formatDate(order.created_at) }}</p>
+                            <p><strong>Total:</strong> {{ order.total_prix.toFixed(2) }}€</p>
+                            <p><strong>Type:</strong> {{ order.type_livraison === 'livraison' ? 'Livraison' : 'Retrait' }}</p>
+                            <p><strong>Date de livraison:</strong> {{ formatDate(order.date_livraison) }}</p>
+                        </div>
+                        <button v-if="order.statut === 'commandee'" @click="cancelOrder(order.id)" class="btn-danger btn-small">Annuler</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
+                            <input type="datetime-local" id="delivery-date" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Réserver la livraison</button>
+                    </form>
+                </div>
+                <div id="deliveries-list" class="deliveries-list"></div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h4>La Pâtisserie</h4>
+                    <p>Vos créations pâtissières artisanales préférées</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Contact</h4>
+                    <p> +33 6 XX XX XX XX</p>
+                    <p> contact@lapatisserie.fr</p>
+                </div>
+                <div class="footer-section">
+                    <h4>Horaires</h4>
+                    <p>Lun-Ven: 09h-19h</p>
+                    <p>Sam-Dim: 10h-18h</p>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; 2026 La Pâtisserie. Tous droits réservés.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="app.js"></script>
+</body>
+</html>
